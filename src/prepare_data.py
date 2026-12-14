@@ -9,7 +9,7 @@ data = load_all_data()
 
 problem = create_problem(data)
 
-os.makedirs("data/processed", exist_ok=True)
+os.makedirs("../data/processed", exist_ok=True)
 
 output_path = "../data/processed/processed_data.pkl"
 

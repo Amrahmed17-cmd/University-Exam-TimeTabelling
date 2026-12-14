@@ -42,7 +42,7 @@ def test_rooms(problem):
 
     assert rooms_df["Capacity Estimate"].min() > 0
 
-    assert rooms_df["Three Hour"].notna().all()
+    assert rooms_df["Three Hour"].map(lambda value: isinstance(value, (bool, np.bool_))).all()
 
     print("Rooms Test Passed")
 
@@ -106,6 +106,8 @@ def test_problem_model(problem):
     assert problem["num_slots"] == len(problem["time_slots"])
 
     assert len(problem["course_to_index"]) == problem["num_courses"]
+
+    assert "nan" not in problem["course_to_index"]
 
     assert problem["conflict_matrix"].shape == (
         problem["num_courses"],

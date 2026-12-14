@@ -10,7 +10,7 @@ def parse_range(value):
     if pd.isna(value):
         return 0, 0
 
-    numbers = re.findall(r'\d+', str(value))
+    numbers = re.findall(r'\d+', str(value).replace(',', ''))
 
     if len(numbers) >= 2:
         lower = int(numbers[0])
@@ -36,7 +36,7 @@ def split_courses(value):
     return courses
 
 def load_courses(file_path = DATA_FILE):
-    course_sheet = pd.read_excel(file_path, sheet_name = "COURSE", header = 0)
+    course_sheet = pd.read_excel(file_path, sheet_name = "COURSE", header = None)
 
     course_records = []
 
@@ -77,7 +77,7 @@ def load_courses(file_path = DATA_FILE):
     return course_df
 
 def load_programmes(file_path = DATA_FILE):
-    programme_sheet = pd.read_excel(file_path, sheet_name = "PER PROGRAMME", header = 0)
+    programme_sheet = pd.read_excel(file_path, sheet_name = "PER PROGRAMME", header = None)
 
     programme_groups = []
 
@@ -119,9 +119,12 @@ def load_programmes(file_path = DATA_FILE):
         else:
             duration = 2
 
-        core_courses = split_courses(str(row.iloc[5]))
+        core_courses = split_courses(row.iloc[5])
 
-        elective_courses = split_courses(str(row.iloc[6]))
+        elective_courses = split_courses(row.iloc[6])
+
+        core_courses = [course for course in core_courses if course.lower() != "nan"]
+        elective_courses = [course for course in elective_courses if course.lower() != "nan"]
 
         all_courses = list(dict.fromkeys(core_courses + elective_courses))
 
@@ -151,15 +154,7 @@ def load_programmes(file_path = DATA_FILE):
                 course_duration[course] = max(course_duration[course], duration)
 
 
-    course_codes_in_file = set()
-
-    for group in programme_groups:
-        for course in group["All Courses"]:
-            course_codes_in_file.add(course)
-
-    unmatched_courses = sorted(programme_course_code - course_codes_in_file)
-
-    return programme_groups, course_duration, unmatched_courses
+    return programme_groups, course_duration, programme_course_code
 
 def load_rooms(file_path = DATA_FILE):
     venue_sheet = pd.read_excel(file_path, sheet_name = "VENUE", header = 3)
@@ -189,12 +184,12 @@ def load_rooms(file_path = DATA_FILE):
             "Three Hour": pd.notna(three_hour_value)
         })
 
-        rooms_df = pd.DataFrame(rooms)
+    rooms_df = pd.DataFrame(rooms)
 
-        return rooms_df
+    return rooms_df
 
 def load_time_slots(file_path = DATA_FILE):
-    time_sheet = pd.read_excel(file_path, sheet_name = "TIME SLOT", header = 0)
+    time_sheet = pd.read_excel(file_path, sheet_name = "TIME SLOT", header = None)
 
     day_count = 0
 
@@ -207,8 +202,8 @@ def load_time_slots(file_path = DATA_FILE):
                 if value.strip().lower().startswith("day"):
                     day_count += 1
 
-    if day_count == 0:
-        day_count = TOTAL_DAYS
+    if day_count != TOTAL_DAYS:
+        raise ValueError(f"Expected {TOTAL_DAYS} days, but found {day_count}.")
 
     time_slots = []
 
@@ -232,9 +227,13 @@ def load_all_data(file_path=DATA_FILE):
 
     courses_df = load_courses(file_path)
 
-    programme_groups, course_duration, unmatched_courses = load_programmes(
+    programme_groups, course_duration, programme_course_codes = load_programmes(
         file_path
     )
+
+    course_codes = set(courses_df["Course"])
+
+    unmatched_courses = sorted(programme_course_codes - course_codes)
 
     courses_df["Duration"] = (
         courses_df["Course"]

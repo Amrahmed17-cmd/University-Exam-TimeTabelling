@@ -28,12 +28,12 @@ def build_conflict_matrix(
 
         core_courses = [
             course for course in group["Core"]
-            if course in course_to_index
+            if course in course_to_index and str(course).lower() != "nan"
         ]
 
         elective_courses = [
             course for course in group["Elective"]
-            if course in course_to_index
+            if course in course_to_index and str(course).lower() != "nan"
         ]
 
         all_group_courses = list(
