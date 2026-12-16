@@ -262,6 +262,20 @@ input[type="checkbox"] { accent-color: var(--amber); width: 16px; height: 16px; 
 .steps li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; gap: 10px; }
 .steps li::before { content: counter(step); width: 26px; height: 26px; border: 1px solid var(--amber); color: var(--amber); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
 
+.greedy-board { display: grid; grid-template-columns: 28px repeat(21, minmax(0, 1fr)); gap: 3px; }
+.gb-day, .gb-period { font-size: 11px; color: var(--dim); text-align: center; align-self: center; }
+.gb-cell { position: relative; height: 54px; background: var(--ink); border: 1px solid var(--line-soft); overflow: hidden; display: grid; place-items: center; }
+.gb-fill { position: absolute; left: 0; right: 0; bottom: 0; background: #2c5a86; transition: height 0.25s; }
+.gb-num { position: relative; font-size: 11px; font-weight: 700; color: var(--chalk); }
+.gb-cell.open { border-color: rgba(82, 209, 190, 0.55); }
+.gb-cell.clash { border-color: var(--coral); background: rgba(255, 122, 107, 0.12); }
+.gb-cell.clash .gb-num { color: var(--coral); }
+.gb-cell.blocked { background: repeating-linear-gradient(135deg, #1a2c40 0 5px, #24384e 5px 10px); border-color: #3b4f66; }
+.gb-cell.blocked .gb-num { color: var(--dim); }
+.gb-cell.pick { border: 2px solid var(--amber); box-shadow: 0 0 0 2px rgba(243, 171, 63, 0.25); }
+.gb-cell.pick .gb-fill { background: var(--amber); }
+.gb-cell.pick .gb-num { color: var(--amber-ink); }
+
 .empty { color: var(--fog); padding: 28px; text-align: center; border: 1px dashed var(--line); }
 
 .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }

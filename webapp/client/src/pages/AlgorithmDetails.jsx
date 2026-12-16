@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ALGORITHMS, ORDER, defaults } from "../algorithms.js";
 import Swarm from "../three/Swarm.jsx";
-import { useStore } from "../store.jsx";
+import { evaluate, useStore } from "../store.jsx";
+import { greedyTrace } from "../lib/greedyTrace.js";
 
 const STEPS = {
   Greedy: [
@@ -39,22 +40,134 @@ const STEPS = {
 const hue = (v) => `hsl(${(v * 360) / 63}, 62%, 64%)`;
 
 function GreedyDemo({ problem }) {
-  const ranked = useMemo(() => problem.courses.map((c) => ({
-    ...c,
-    halls: problem.rooms.filter((r) => r.capMin >= c.max && (c.duration !== 3 || r.threeHour)).length,
-  })).sort((a, b) => a.halls - b.halls || b.conflictDegree - a.conflictDegree).slice(0, 10), [problem]);
+  const steps = useMemo(() => greedyTrace(problem), [problem]);
+  const [k, setK] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const n = steps.length;
+
+  useEffect(() => {
+    if (!playing) return;
+    if (k >= n) { setPlaying(false); return; }
+    const t = setTimeout(() => setK((x) => Math.min(n, x + (speed === 25 ? 3 : 1))), speed === 1 ? 650 : speed === 5 ? 140 : 40);
+    return () => clearTimeout(t);
+  }, [playing, k, speed, n]);
+
+  const loads = useMemo(() => {
+    const l = problem.slots.map(() => 0);
+    for (let i = 0; i < k; i++) if (steps[i].slot >= 0) l[steps[i].slot] += 1;
+    return l;
+  }, [k, steps, problem]);
+
+  const done = k >= n;
+  const step = done ? null : steps[k];
+  const course = step && problem.courses[step.course];
+  const days = [...new Set(problem.slots.map((s) => s.day))];
+  const blocked = step ? step.costs.filter((c) => c.blocked).length : 0;
+  const clashing = step ? step.costs.filter((c) => !c.blocked && c.shared > 0).length : 0;
+  const chosen = step && step.slot >= 0 ? step.costs[step.slot] : null;
+  const maxLoad = Math.max(1, ...loads);
+  const summary = useMemo(() => {
+    if (!done) return null;
+    const timetable = steps.map((s) => ({ course: problem.courses[s.course].code, slot: s.slot, room: s.room === null ? null : problem.rooms[s.room].name }));
+    return evaluate(problem, timetable);
+  }, [done, steps, problem]);
+
+  const cellState = (slotId) => {
+    if (!step) return "";
+    const c = step.costs[slotId];
+    if (slotId === step.slot) return "pick";
+    if (c.blocked) return "blocked";
+    if (c.shared > 0) return "clash";
+    return "open";
+  };
+
   return (
-    <div>
-      <h3>The first ten courses greedy places</h3>
-      <p className="small muted" style={{ margin: "6px 0 12px" }}>Computed from your data with the same ordering rule.</p>
-      <table className="table">
-        <thead><tr><th>Order</th><th>Course</th><th className="num">Halls it fits</th><th className="num">Shared students</th><th className="num">Hours</th></tr></thead>
-        <tbody>
-          {ranked.map((c, i) => (
-            <tr key={c.code}><td>{i + 1}</td><td><strong>{c.code}</strong></td><td className="num">{c.halls}</td><td className="num">{Math.round(c.conflictDegree)}</td><td className="num">{c.duration}</td></tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="stack" style={{ gap: 16 }}>
+      <div>
+        <h3>Watch greedy build the timetable</h3>
+        <p className="small muted" style={{ marginTop: 4 }}>A replay of the real run on your data, one decision at a time. It places every course in exactly the slot the Python baseline chose.</p>
+      </div>
+
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <div className="row">
+          <button className="btn small" onClick={() => { setPlaying(false); setK(0); }}>Restart</button>
+          <button className="btn small" onClick={() => { setPlaying(false); setK((x) => Math.max(0, x - 1)); }} disabled={k === 0}>Back</button>
+          <button className="btn small primary" onClick={() => (done ? (setK(0), setPlaying(true)) : setPlaying((p) => !p))}>{playing ? "Pause" : done ? "Replay" : "Play"}</button>
+          <button className="btn small" onClick={() => { setPlaying(false); setK((x) => Math.min(n, x + 1)); }} disabled={done}>Place next</button>
+        </div>
+        <div className="segmented" role="group" aria-label="Speed">
+          {[1, 5, 25].map((v) => <button key={v} className={speed === v ? "on" : ""} onClick={() => setSpeed(v)}>{v}×</button>)}
+        </div>
+      </div>
+      <div className="field">
+        <label htmlFor="greedy-step">{done ? `All ${n} courses placed` : `Course ${k + 1} of ${n}`}</label>
+        <input id="greedy-step" type="range" min={0} max={n} value={k} onChange={(e) => { setPlaying(false); setK(Number(e.target.value)); }} />
+      </div>
+
+      <div className="greedy-board" role="img" aria-label="Exam slots with the cost of placing the current course in each">
+        <span />
+        {days.map((d) => <span key={d} className="gb-day">{d}</span>)}
+        {[1, 2, 3].map((p) => (
+          <div key={p} style={{ display: "contents" }}>
+            <span className="gb-period">P{p}</span>
+            {days.map((d) => {
+              const s = problem.slots.find((x) => x.day === d && x.period === p);
+              const c = step ? step.costs[s.id] : null;
+              const state = cellState(s.id);
+              return (
+                <div key={d} className={`gb-cell ${state}`} title={`${s.label}: ${loads[s.id]} exams placed${c ? c.blocked ? ", no free hall" : c.shared ? `, shares ${c.shared} students` : ", free of clashes" : ""}`}>
+                  <span className="gb-fill" style={{ height: `${(loads[s.id] / maxLoad) * 100}%` }} />
+                  <span className="gb-num">{state === "clash" ? `−${Math.round(c.shared)}` : state === "blocked" ? "×" : loads[s.id] || ""}</span>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+      <div className="legend">
+        <span><i className="algo-swatch" style={{ background: "var(--amber)" }} />Chosen slot</span>
+        <span><i className="algo-swatch" style={{ background: "rgba(82,209,190,0.5)" }} />No clash</span>
+        <span><i className="algo-swatch" style={{ background: "var(--coral)" }} />Shares students (number shown)</span>
+        <span><i className="algo-swatch" style={{ background: "#3b4f66" }} />No free hall</span>
+        <span><i className="algo-swatch" style={{ background: "#2c5a86" }} />Height = exams already there</span>
+      </div>
+
+      {step && (
+        <div className="grid-2">
+          <div className="panel" style={{ padding: 16 }}>
+            <p className="small muted">Now placing</p>
+            <h3 style={{ fontSize: 26 }}>{course.code}</h3>
+            <p className="small" style={{ marginTop: 6 }}>{course.estimate} students, {course.duration} hours. Fits {step.halls} {step.halls === 1 ? "hall" : "halls"}, shares students with {problem.conflicts.filter(([i, j]) => i === course.index || j === course.index).length} courses.</p>
+            <p className="small muted" style={{ marginTop: 8 }}>{blocked} slots have no free hall that fits, {clashing} would put shared students together.</p>
+          </div>
+          <div className="panel" style={{ padding: 16, borderColor: chosen ? "var(--amber)" : "var(--coral)" }}>
+            <p className="small muted">Decision</p>
+            {chosen ? (
+              <>
+                <h3 style={{ fontSize: 22 }}>{problem.slots[step.slot].label.replace(" - ", ", ")}</h3>
+                <p className="small" style={{ marginTop: 6 }}>{chosen.shared ? `${chosen.shared} shared students, the fewest possible.` : "No shared students."} {chosen.load} {chosen.load === 1 ? "exam is" : "exams are"} already there, the lowest load among {chosen.shared ? "those slots" : "clash-free slots"}. Hall reserved: {problem.rooms[step.room].name}.</p>
+              </>
+            ) : <p className="small" style={{ color: "var(--coral)" }}>No slot has a free hall that fits. The course stays unplaced.</p>}
+          </div>
+        </div>
+      )}
+
+      {step && (
+        <div className="row small">
+          <span className="muted">Next in line:</span>
+          {steps.slice(k + 1, k + 7).map((s) => <span key={s.course} className="chip">{problem.courses[s.course].code}, {s.halls} {s.halls === 1 ? "hall" : "halls"}</span>)}
+        </div>
+      )}
+
+      {summary && (
+        <div className="stat-line">
+          <div><span className="v">{steps.filter((s) => s.slot >= 0).length}</span><span className="k">courses placed</span></div>
+          <div><span className="v">{summary.conflicts}</span><span className="k">clashes</span></div>
+          <div><span className="v">{summary.gaps}</span><span className="k">gaps</span></div>
+          <div><span className="v">{summary.fitness}</span><span className="k">fitness, the baseline every algorithm starts from</span></div>
+        </div>
+      )}
     </div>
   );
 }
