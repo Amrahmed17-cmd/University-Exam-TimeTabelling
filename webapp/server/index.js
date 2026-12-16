@@ -57,8 +57,8 @@ const findPythons = () => {
 const resolvePython = () => {
   const current = probe(readSettings().python);
   if (current && current.missing.length === 0) return current;
-  const best = findPythons().find((p) => p.missing.length === 0);
-  if (best) {
+  const best = findPythons().sort((a, b) => a.missing.length - b.missing.length)[0];
+  if (best && (!current || best.missing.length < current.missing.length)) {
     writeSettings({ ...readSettings(), python: best.path });
     return { ...best, switchedFrom: current ? current.path : readSettings().python };
   }
@@ -122,16 +122,17 @@ const listRuns = () =>
 
 const jobs = new Map();
 
-const startJob = (id, args, onLine, onExit) => {
+const startJob = (id, args, onLine, onExit, needs = ["pandas", "numpy", "pyarrow"]) => {
   const job = { id, events: [], listeners: new Set(), done: false, log: [] };
   jobs.set(id, job);
   const push = (event) => {
     job.events.push(event);
     job.listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`));
   };
-  if (pythonStatus && pythonStatus.missing.length) {
+  const lacking = pythonStatus ? pythonStatus.missing.filter((m) => needs.includes(m)) : [];
+  if (lacking.length) {
     setTimeout(() => {
-      push({ type: "error", message: `Python ${pythonStatus.version} (${pythonStatus.path}) is missing ${pythonStatus.missing.join(", ")}. Install them with:\n"${pythonStatus.path}" -m pip install ${pythonStatus.missing.join(" ")}\nor choose another Python in Settings.` });
+      push({ type: "error", message: `Python ${pythonStatus.version} (${pythonStatus.path}) is missing ${lacking.join(", ")}. Install with:\n"${pythonStatus.path}" -m pip install ${lacking.join(" ")}\nor choose another Python in Settings.` });
       job.done = true;
       push({ type: "end", code: 1 });
       job.listeners.forEach((res) => res.end());
@@ -184,7 +185,7 @@ app.get("/api/problem", (req, res) => res.sendFile(PROBLEM_FILE));
 app.post("/api/problem/rebuild", (req, res) => {
   const id = `rebuild-${Date.now()}`;
   const script = "import runpy,sys,os; os.chdir('src'); sys.path.insert(0,'.'); runpy.run_path('prepare_data.py', run_name='__main__'); os.chdir('..'); runpy.run_path('webapp/bridge/export_problem.py', run_name='__main__')";
-  startJob(id, ["-c", script], (line) => ({ type: "log", line }));
+  startJob(id, ["-c", script], (line) => ({ type: "log", line }), null, ["pandas", "numpy", "pyarrow", "openpyxl"]);
   res.json({ id });
 });
 
@@ -260,7 +261,7 @@ app.get("/api/jobs/:id/stream", streamJob);
 
 app.post("/api/compare", (req, res) => {
   const id = `compare-${Date.now()}`;
-  startJob(id, ["-u", join("src", "run_all.py"), ...(req.body.quick ? ["--quick"] : [])], (line) => ({ type: "log", line }));
+  startJob(id, ["-u", join("src", "run_all.py"), ...(req.body.quick ? ["--quick"] : [])], (line) => ({ type: "log", line }), null, ["pandas", "numpy", "pyarrow", "matplotlib"]);
   res.json({ id });
 });
 
