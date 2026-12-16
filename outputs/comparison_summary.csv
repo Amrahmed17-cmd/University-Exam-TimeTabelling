@@ -1,0 +1,5 @@
+Algorithm,Best,Mean,Worst,Mean Runtime (s),Conflicts,Room Violations,Gaps
+Greedy,23.0,23.0,23.0,,0.0,0,23
+GA,10.0,12.8,16.0,82.57962894439697,0.0,0,10
+SA,2.0,5.4,7.0,57.99642992019653,0.0,0,2
+PSO,0.0,0.0,0.0,211.02766065597535,0.0,0,0

@@ -1,0 +1,38 @@
+{
+    "winner": "PSO",
+    "best_fitness": 0.0,
+    "greedy_fitness": 23.0,
+    "settings": {
+        "GA": {
+            "population_size": 50,
+            "generations": 300,
+            "crossover_probability": 0.8,
+            "mutation_probability": 0.02,
+            "tournament_size": 3,
+            "elitism_count": 1,
+            "preserve_diversity": true,
+            "diversity_threshold": 0.7,
+            "immigrant_ratio": 0.2
+        },
+        "SA": {
+            "iterations": 15000,
+            "initial_temperature": 1000,
+            "cooling_rate": 0.9995
+        },
+        "PSO": {
+            "swarm_size": 50,
+            "iterations": 300,
+            "inertia": 0.7,
+            "c1": 1.5,
+            "c2": 1.5,
+            "local_search_passes": 2
+        }
+    },
+    "seeds": [
+        11,
+        22,
+        33,
+        44,
+        55
+    ]
+}
