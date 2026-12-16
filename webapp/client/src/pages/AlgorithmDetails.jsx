@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ALGORITHMS, ORDER, defaults } from "../algorithms.js";
 import Swarm from "../three/Swarm.jsx";
+import AnnealDemo from "../components/AnnealDemo.jsx";
+import MemeticRace from "../components/MemeticRace.jsx";
 import { evaluate, useStore } from "../store.jsx";
 import { greedyTrace } from "../lib/greedyTrace.js";
 
@@ -223,7 +225,7 @@ function SaDemo() {
   const cy = H - ((Math.log10(T) + 1) / 4) * H;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <h3>How likely is a worse move to be kept?</h3>
+      <h3>On the real timetable: how likely is a worse move to be kept?</h3>
       <svg viewBox={`0 0 ${W} ${H + 20}`} width="100%" role="img" aria-label="Temperature falling from 1000 to 0.55 over 15 000 iterations">
         <rect x={0} y={0} width={W / 3} height={H} fill="rgba(243,171,63,0.08)" />
         <rect x={(2 * W) / 3} y={0} width={W / 3} height={H} fill="rgba(82,209,190,0.08)" />
@@ -334,9 +336,9 @@ export default function AlgorithmDetails() {
         <section className="panel">
           {tab === "Greedy" && <GreedyDemo problem={problem} />}
           {tab === "GA" && <GaDemo />}
-          {tab === "SA" && <SaDemo />}
+          {tab === "SA" && <div className="stack" style={{ gap: 28 }}><AnnealDemo /><hr className="rule" /><SaDemo /></div>}
           {tab === "PSO" && <PsoDemo />}
-          {tab === "MA" && <MemeticDemo />}
+          {tab === "MA" && <div className="stack" style={{ gap: 28 }}><MemeticRace /><hr className="rule" /><MemeticDemo /></div>}
         </section>
       </div>
     </>

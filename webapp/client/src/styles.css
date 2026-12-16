@@ -276,6 +276,25 @@ input[type="checkbox"] { accent-color: var(--amber); width: 16px; height: 16px; 
 .gb-cell.pick .gb-fill { background: var(--amber); }
 .gb-cell.pick .gb-num { color: var(--amber-ink); }
 
+.rule { border: none; border-top: 1px solid var(--line); margin: 0; }
+
+.anneal { display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: stretch; }
+.thermo { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; }
+.thermo-tube { position: relative; flex: 1; width: 14px; border: 1px solid var(--line); border-radius: 8px; background: #0a1a2a; overflow: hidden; }
+.thermo-level { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to top, #52d1be, #f3ab3f 55%, #ff7a6b); }
+.thermo-bulb { width: 22px; height: 22px; border-radius: 50%; margin-top: -10px; border: 2px solid var(--ink); }
+.thermo .small { color: var(--fog); font-size: 11px; }
+
+.race-lane { border: 1px solid var(--line); padding: 14px; background: rgba(12, 30, 48, 0.6); }
+.race-score { font-size: 56px; font-weight: 700; font-stretch: 118%; line-height: 1; margin-top: 8px; }
+.dna { display: grid; grid-template-columns: repeat(80, 1fr) 34px; gap: 0; align-items: center; }
+.dna span { height: 12px; }
+.dna b { font-size: 12px; text-align: right; color: var(--fog); }
+.dna.polished { grid-template-columns: repeat(80, 1fr); }
+.dna.polished span { height: 18px; opacity: 0.55; }
+.dna.polished span.hit { opacity: 1; outline: 2px solid var(--chalk); outline-offset: -2px; }
+.race-verdict { border-left: 3px solid var(--coral); padding: 8px 14px; background: rgba(255, 122, 107, 0.08); }
+
 .empty { color: var(--fog); padding: 28px; text-align: center; border: 1px dashed var(--line); }
 
 .toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
