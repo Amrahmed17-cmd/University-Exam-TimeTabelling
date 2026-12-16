@@ -104,7 +104,6 @@ def genetic_algorithm(problem, fitness_function, settings=None, seed=None, initi
     for generation in range(config["generations"]):
         ranked_population = sorted(population, key=evaluate)
 
-        # Elitism: keep the best chromosomes
         next_population = [
             chromosome.copy()
             for chromosome in ranked_population[:config["elitism_count"]]

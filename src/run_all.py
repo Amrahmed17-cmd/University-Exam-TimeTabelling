@@ -13,6 +13,7 @@ from evaluation import evaluate_schedule
 from fast_fitness import fast_fitness
 from genetic_algorithm import genetic_algorithm
 from greedy_baseline import greedy_baseline
+from memetic_algorithm import memetic_algorithm
 from pso import particle_swarm_optimization
 from simulated_annealing import SimulatedAnnealing
 
@@ -36,13 +37,19 @@ FULL = {
     "PSO": {
         "swarm_size": 50, "iterations": 300, "w_max": 0.9, "w_min": 0.4,
         "c1": 1.5, "c2": 1.5, "init_mutation_rate": 0.01,
-    }
+    },
+    "MA": {
+        "population_size": 10, "generations": 80,
+        "crossover_probability": 0.8, "mutation_probability": 0.01,
+        "tournament_size": 3, "elitism_count": 1, "local_search_steps": 20,
+    },
 }
 
 QUICK = {
     "GA": dict(FULL["GA"], population_size=4, generations=3),
     "SA": {"iterations": 12, "initial_temperature": 1000, "cooling_rate": 0.99},
     "PSO": dict(FULL["PSO"], swarm_size=4, iterations=3),
+    "MA": dict(FULL["MA"], population_size=4, generations=3, local_search_steps=2),
 }
 QUICK_SEEDS = [11, 22]
 
@@ -63,7 +70,11 @@ def run_pso(problem, settings, seed, start):
     return particle_swarm_optimization(problem, fast_fitness, settings, seed, start)
 
 
-ALGORITHMS = {"GA": run_ga, "SA": run_sa, "PSO": run_pso}
+def run_ma(problem, settings, seed, start):
+    return memetic_algorithm(problem, fast_fitness, settings, seed, start)
+
+
+ALGORITHMS = {"GA": run_ga, "SA": run_sa, "PSO": run_pso, "MA": run_ma}
 
 
 def evals_per_step(name, settings):
@@ -71,6 +82,8 @@ def evals_per_step(name, settings):
         return settings["population_size"]
     if name == "PSO":
         return settings["swarm_size"]
+    if name == "MA":
+        return (settings["population_size"] - settings["elitism_count"]) * (settings["local_search_steps"] + 1)
     return 1
 
 
@@ -94,7 +107,7 @@ def main():
           "| Rooms:", len(problem["rooms"]),
           "| Slots:", problem["num_slots"])
 
-    print("\n[1/4] Greedy baseline")
+    print("\n[1/5] Greedy baseline")
     greedy = greedy_baseline(problem)
     start = [int(slot) for slot in greedy["schedule"]]
     print("Greedy fitness:", greedy["best_fitness"])
@@ -103,7 +116,7 @@ def main():
     best_of = {}
 
     for number, (name, runner) in enumerate(ALGORITHMS.items(), start=2):
-        print(f"\n[{number}/4] {name}")
+        print(f"\n[{number}/5] {name}")
         for seed in seeds:
             t = time.time()
             schedule, history = runner(problem, config[name], seed, start)

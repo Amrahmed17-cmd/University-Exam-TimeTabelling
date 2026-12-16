@@ -53,8 +53,6 @@ def preserve_diversity(
         immigrant = None
 
         for _ in range(max_attempts):
-
-            # Half random, half mutated copies of the best chromosome
             if immigrant_index % 2 == 0:
                 candidate = [rng.randint(0, num_slots - 1) for _ in range(num_courses)]
             else:

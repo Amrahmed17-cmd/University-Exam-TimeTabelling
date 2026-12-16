@@ -1,5 +1,5 @@
 {
-    "winner": "TS",
+    "winner": "MA",
     "best_fitness": 0.0,
     "greedy_fitness": 23.0,
     "settings": {
@@ -28,10 +28,14 @@
             "c2": 1.5,
             "init_mutation_rate": 0.01
         },
-        "TS": {
-            "iterations": 750,
-            "neighborhood_size": 20,
-            "tabu_tenure": 10
+        "MA": {
+            "population_size": 10,
+            "generations": 80,
+            "crossover_probability": 0.8,
+            "mutation_probability": 0.01,
+            "tournament_size": 3,
+            "elitism_count": 1,
+            "local_search_steps": 20
         }
     },
     "seeds": [

@@ -25,7 +25,6 @@ def particle_swarm_optimization(problem, fitness_function, settings=None, seed=N
     def to_schedule(position):
         return [int(round(x)) for x in position]
 
-    # Particle 0 starts at the greedy schedule, the others are small random changes of it
     positions = []
     for i in range(swarm_size):
         if initial_schedule is None:
@@ -53,8 +52,6 @@ def particle_swarm_optimization(problem, fitness_function, settings=None, seed=N
     history = [gbest_fitness]
 
     for iteration in range(iterations):
-
-        # Linearly decrease inertia weight
         w = config["w_max"] - (config["w_max"] - config["w_min"]) * iteration / iterations
 
         for i in range(swarm_size):
@@ -68,7 +65,6 @@ def particle_swarm_optimization(problem, fitness_function, settings=None, seed=N
                     + config["c2"] * r2 * (gbest_position[d] - positions[i][d])
                 )
 
-                # Keep the particle inside the slot range
                 positions[i][d] = min(max_slot, max(0, positions[i][d] + velocities[i][d]))
 
             fitness = fitness_function(to_schedule(positions[i]), problem)
