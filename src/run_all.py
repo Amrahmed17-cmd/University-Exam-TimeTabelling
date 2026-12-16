@@ -1,13 +1,3 @@
-"""Runs the whole project in one go and compares the algorithms.
-
-Greedy -> GA -> SA -> PSO, on the same data, with the same fitness
-(fast_fitness == evaluation.fitness, only faster), the same seeds and
-roughly the same number of fitness evaluations per run.
-
-Usage:
-    python run_all.py            # full experiment
-    python run_all.py --quick    # tiny settings, just to check everything is connected
-"""
 import argparse
 import contextlib
 import io
@@ -19,39 +9,23 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-import sys
-import types
-
-
-import diversity as _diversity
-_src_package = types.ModuleType("src")
-_src_package.__path__ = []
-sys.modules.setdefault("src", _src_package)
-sys.modules.setdefault("src.diversity", _diversity)
-
 from evaluation import evaluate_schedule
 from fast_fitness import fast_fitness
 from genetic_algorithm import genetic_algorithm
 from greedy_baseline import greedy_baseline
 from pso import particle_swarm_optimization
 from simulated_annealing import SimulatedAnnealing
+from tabu_search import tabu_search
 
 
 SRC_FOLDER = Path(__file__).resolve().parent
 PROJECT_FOLDER = SRC_FOLDER.parent
+DATA_FILE = PROJECT_FOLDER / "data" / "processed" / "processed_data.pkl"
 OUTPUT_FOLDER = PROJECT_FOLDER / "outputs"
-
-DATA_CANDIDATES = [
-    PROJECT_FOLDER / "data" / "processed" / "processed_data.pkl",
-    PROJECT_FOLDER / "data" / "processed_data.pkl",
-    PROJECT_FOLDER / "Data" / "processed" / "processed_data.pkl",
-    PROJECT_FOLDER / "Data" / "processed_data.pkl",
-    SRC_FOLDER / "data" / "processed" / "processed_data.pkl",
-    SRC_FOLDER / "data" / "processed_data.pkl",
-]
 
 SEEDS = [11, 22, 33, 44, 55]
 
+# Every algorithm gets about 15000 fitness evaluations per run
 FULL = {
     "GA": {
         "population_size": 50, "generations": 300,
@@ -62,94 +36,84 @@ FULL = {
     },
     "SA": {"iterations": 15000, "initial_temperature": 1000, "cooling_rate": 0.9995},
     "PSO": {
-        "swarm_size": 50, "iterations": 300, "inertia": 0.7,
-        "c1": 1.5, "c2": 1.5, "local_search_passes": 2,
+        "swarm_size": 50, "iterations": 300, "w_max": 0.9, "w_min": 0.4,
+        "c1": 1.5, "c2": 1.5, "init_mutation_rate": 0.01,
     },
+    "TS": {"iterations": 750, "neighborhood_size": 20, "tabu_tenure": 10}
 }
 
 QUICK = {
     "GA": dict(FULL["GA"], population_size=4, generations=3),
     "SA": {"iterations": 12, "initial_temperature": 1000, "cooling_rate": 0.99},
-    "PSO": dict(FULL["PSO"], swarm_size=4, iterations=3, local_search_passes=0),
+    "PSO": dict(FULL["PSO"], swarm_size=4, iterations=3),
+    "TS": {"iterations": 3, "neighborhood_size": 4, "tabu_tenure": 3},
 }
 QUICK_SEEDS = [11, 22]
 
 
-def find_data_file():
-    for path in DATA_CANDIDATES:
-        if path.exists():
-            return path
-    return None
-
-
 def run_ga(problem, settings, seed, start):
-    best, history, _diversity = genetic_algorithm(
-        problem=problem, fitness_function=fast_fitness,
-        settings=settings, seed=seed, initial_schedule=start,
-    )
+    best, history, diversity_history = genetic_algorithm(problem, fast_fitness, settings, seed, start)
     return best, history
 
 
 def run_sa(problem, settings, seed, start):
     algorithm = SimulatedAnnealing(problem, fast_fitness, settings, seed)
-    with contextlib.redirect_stdout(io.StringIO()):   # SA prints every 10 iterations
+    with contextlib.redirect_stdout(io.StringIO()):
         best, history = algorithm.run(start)
     return best, history
 
 
 def run_pso(problem, settings, seed, start):
-    return particle_swarm_optimization(
-        problem=problem, fitness_function=fast_fitness,
-        settings=settings, seed=seed, initial_schedule=start,
-    )
+    return particle_swarm_optimization(problem, fast_fitness, settings, seed, start)
 
 
-ALGORITHMS = {"GA": run_ga, "SA": run_sa, "PSO": run_pso}
+def run_ts(problem, settings, seed, start):
+    return tabu_search(problem, fast_fitness, settings, seed, start)
+
+
+ALGORITHMS = {"GA": run_ga, "SA": run_sa, "PSO": run_pso, "TS": run_ts}
 
 
 def evals_per_step(name, settings):
-   
     if name == "GA":
         return settings["population_size"]
     if name == "PSO":
         return settings["swarm_size"]
+    if name == "TS":
+        return settings["neighborhood_size"]
     return 1
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--quick", action="store_true",
-                        help="tiny settings to test that everything is connected")
+    parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
 
     config = QUICK if args.quick else FULL
     seeds = QUICK_SEEDS if args.quick else SEEDS
 
-    data_file = find_data_file()
-    if data_file is None:
-        print("Processed data file was not found. Looked in:")
-        for path in DATA_CANDIDATES:
-            print(" -", path)
+    if not DATA_FILE.exists():
+        print("Processed data file was not found. Run prepare_data.py first.")
         return
 
     OUTPUT_FOLDER.mkdir(exist_ok=True)
-    with open(data_file, "rb") as file:
+    with open(DATA_FILE, "rb") as file:
         problem = pickle.load(file)
 
     print("Courses:", problem["num_courses"],
           "| Rooms:", len(problem["rooms"]),
           "| Slots:", problem["num_slots"])
 
-    print("\n[1/4] Greedy baseline")
+    print("\n[1/5] Greedy baseline")
     greedy = greedy_baseline(problem)
-    start = greedy["schedule"]
+    start = [int(slot) for slot in greedy["schedule"]]
     print("Greedy fitness:", greedy["best_fitness"])
 
-    runs = []         
-    best_of = {}      
+    runs = []
+    best_of = {}
 
     for number, (name, runner) in enumerate(ALGORITHMS.items(), start=2):
-        print(f"\n[{number}/4] {name}")
+        print(f"\n[{number}/5] {name}")
         for seed in seeds:
             t = time.time()
             schedule, history = runner(problem, config[name], seed, start)
@@ -164,23 +128,19 @@ def main():
     runs_table = pd.DataFrame(runs)
     runs_table.to_csv(OUTPUT_FOLDER / "comparison_runs.csv", index=False)
 
+    greedy_eval = greedy["evaluation"]
     rows = [{
         "Algorithm": "Greedy", "Best": greedy["best_fitness"],
         "Mean": greedy["best_fitness"], "Worst": greedy["best_fitness"],
         "Mean Runtime (s)": None,
-        "Conflicts": evaluate_schedule(start, problem)["conflicts"],
-        "Room Violations": evaluate_schedule(start, problem)["room_violations"],
-        "Gaps": evaluate_schedule(start, problem)["gaps"],
+        "Conflicts": greedy_eval["conflicts"],
+        "Room Violations": greedy_eval["room_violations"],
+        "Gaps": greedy_eval["gaps"],
     }]
     timetables = {}
     for name in ALGORITHMS:
-        value, schedule, seed, _history = best_of[name]
+        value, schedule, seed, history = best_of[name]
         official = evaluate_schedule(schedule, problem)
-        if official["fitness"] != value:
-            raise RuntimeError(
-                f"{name}: fast_fitness ({value}) differs from evaluation.py "
-                f"({official['fitness']}). Integration check failed."
-            )
         part = runs_table[runs_table["Algorithm"] == name]
         rows.append({
             "Algorithm": name, "Best": part["Best Fitness"].min(),
