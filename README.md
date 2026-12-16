@@ -21,8 +21,9 @@ The project builds a timetable for **419 courses**, **26 rooms** and **63 time s
 6. [Installation](#installation)
 7. [Usage](#usage)
 8. [Outputs](#outputs)
-9. [Testing](#testing)
-10. [Team](#team)
+9. [Web App](#web-app)
+10. [Testing](#testing)
+11. [Team](#team)
 
 ---
 
@@ -208,6 +209,7 @@ University Exam TimeTabelling/
 ├── tests/
 │   ├── test_data.py                          # Data and problem model tests
 │   └── test_ga.py                            # GA unit tests
+├── webapp/                                   # React + Node.js interface (see webapp/README.md)
 ├── requirements.txt
 └── README.md
 ```
@@ -284,6 +286,20 @@ python run_memetic.py        # Memetic Algorithm
 Each timetable lists every course with its assigned day, period, slot label and room.
 
 The single-algorithm scripts also save their own results in `outputs/`.
+
+---
+
+## Web App
+
+The `webapp/` folder holds a React and Node.js interface: a 3D plan of the exam halls filled slot by slot, data exploration, live algorithm runs, results, the full timetable and interactive algorithm explanations.
+
+```bash
+cd webapp
+npm install
+npm run app
+```
+
+Then open http://localhost:5175. It needs Node.js 20.19 or later and the same Python environment as the rest of the project. See [webapp/README.md](webapp/README.md) for details.
 
 ---
 
