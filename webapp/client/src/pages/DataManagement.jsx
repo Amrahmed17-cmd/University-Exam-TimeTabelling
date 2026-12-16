@@ -106,31 +106,57 @@ function Halls({ problem }) {
 
 function Programmes({ problem }) {
   const [query, setQuery] = useState("");
-  const faculties = [...new Set(problem.programmes.map((p) => p.faculty))];
+  const num = (x) => Number(x.replace(/\D/g, ""));
+  const faculties = [...new Set(problem.programmes.map((p) => p.faculty))].sort((a, b) => num(a) - num(b));
   const q = query.trim().toLowerCase();
-  const match = (p) => !q || p.name.toLowerCase().includes(q) || [...p.core, ...p.elective].some((c) => c.toLowerCase().includes(q));
+  const match = (p) => !q || p.name.toLowerCase().includes(q) || p.faculty.toLowerCase() === q || [...p.core, ...p.elective].some((c) => c.toLowerCase().includes(q));
+  const yearName = (p, items) => {
+    const same = items.filter((x) => x.year === p.year);
+    return same.length > 1 ? `Year ${p.year}, group ${"ABCDEFGH"[same.indexOf(p)]}` : `Year ${p.year}`;
+  };
   return (
-    <div className="stack">
-      <input className="input" placeholder="Search a programme or course" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 280 }} aria-label="Search programmes" />
+    <div className="stack" style={{ gap: 18 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <input className="input" placeholder="Search a programme or course" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: 280 }} aria-label="Search programmes" />
+        <div className="legend"><span><i className="chip core">core</i></span><span><i className="chip elective">elective</i></span></div>
+      </div>
       {faculties.map((f) => {
-        const list = problem.programmes.filter((p) => p.faculty === f && match(p));
-        if (!list.length) return null;
+        const all = problem.programmes.filter((p) => p.faculty === f);
+        const codes = [...new Set(all.map((p) => p.programme))].sort((a, b) => num(a) - num(b));
+        const shown = all.filter(match);
+        if (!shown.length) return null;
+        const courses = new Set(all.flatMap((p) => [...p.core, ...p.elective])).size;
         return (
-          <div key={f} className="stack">
-            <h3>Faculty {f.replace("F", "")}</h3>
-            {list.map((p) => (
-              <div key={p.id} className="row" style={{ alignItems: "flex-start", borderTop: "1px solid var(--line-soft)", paddingTop: 10 }}>
-                <strong style={{ width: 120 }}>{p.name}</strong>
-                <div className="row" style={{ flex: 1, gap: 6 }}>
-                  {p.core.map((c) => <span key={c} className="chip core">{c}</span>)}
-                  {p.elective.map((c) => <span key={c} className="chip elective">{c}</span>)}
+          <section key={f} className="faculty">
+            <header className="faculty-head">
+              <h2>Faculty {f}</h2>
+              <span className="small muted">{codes.length} programmes, {all.length} year groups, {courses} courses</span>
+            </header>
+            {codes.map((code) => {
+              const items = all.filter((p) => p.programme === code).sort((a, b) => a.year - b.year || a.id - b.id);
+              const list = items.filter(match);
+              if (!list.length) return null;
+              return (
+                <div key={code} className="prog-block">
+                  <span className="prog-code">{code}</span>
+                  <div>
+                    {list.map((p) => (
+                      <div key={p.id} className="year-row">
+                        <span className="year-name">{yearName(p, items)}</span>
+                        <div className="row" style={{ gap: 6 }}>
+                          {p.core.map((c) => <span key={c} className="chip core">{c}</span>)}
+                          {p.elective.map((c) => <span key={c} className="chip elective">{c}</span>)}
+                          {p.core.length + p.elective.length === 0 && <span className="small dim">No exam courses</span>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              );
+            })}
+          </section>
         );
       })}
-      <div className="legend"><span><i className="chip core">core</i></span><span><i className="chip elective">elective</i></span></div>
     </div>
   );
 }
