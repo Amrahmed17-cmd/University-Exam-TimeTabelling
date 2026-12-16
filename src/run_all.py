@@ -77,6 +77,17 @@ def run_ma(problem, settings, seed, start):
 ALGORITHMS = {"GA": run_ga, "SA": run_sa, "PSO": run_pso, "MA": run_ma}
 
 
+def build_timetable(problem, schedule, official):
+    courses = problem["courses"].copy()
+    slots = problem["time_slots"].set_index("ID")
+    courses["Assigned Slot"] = schedule
+    courses["Day"] = courses["Assigned Slot"].map(slots["Day"])
+    courses["Period"] = courses["Assigned Slot"].map(slots["Period"])
+    courses["Slot Label"] = courses["Assigned Slot"].map(slots["Label"])
+    courses["Assigned Room"] = [official["room_assignments"].get(i) for i in range(len(courses))]
+    return courses
+
+
 def evals_per_step(name, settings):
     if name == "GA":
         return settings["population_size"]
@@ -140,7 +151,11 @@ def main():
         "Room Violations": greedy_eval["room_violations"],
         "Gaps": greedy_eval["gaps"],
     }]
+    build_timetable(problem, start, greedy_eval).to_csv(
+        OUTPUT_FOLDER / "greedy_timetable.csv", index=False)
+
     timetables = {}
+    histories = []
     for name in ALGORITHMS:
         value, schedule, seed, history = best_of[name]
         official = evaluate_schedule(schedule, problem)
@@ -154,21 +169,22 @@ def main():
             "Gaps": official["gaps"],
         })
         timetables[name] = (schedule, official)
+        build_timetable(problem, schedule, official).to_csv(
+            OUTPUT_FOLDER / f"{name.lower()}_best_timetable.csv", index=False)
+        step = evals_per_step(name, config[name])
+        for i, value in enumerate(history):
+            histories.append({"Algorithm": name, "Seed": seed, "Step": i,
+                              "Evaluations": i * step, "Best Fitness": value})
+
+    pd.DataFrame(histories).to_csv(OUTPUT_FOLDER / "fitness_history.csv", index=False)
 
     summary = pd.DataFrame(rows)
     summary.to_csv(OUTPUT_FOLDER / "comparison_summary.csv", index=False)
 
     winner = min(ALGORITHMS, key=lambda n: best_of[n][0])
     schedule, official = timetables[winner]
-    courses = problem["courses"].copy()
-    slots = problem["time_slots"].set_index("ID")
-    courses["Assigned Slot"] = schedule
-    courses["Day"] = courses["Assigned Slot"].map(slots["Day"])
-    courses["Period"] = courses["Assigned Slot"].map(slots["Period"])
-    courses["Slot Label"] = courses["Assigned Slot"].map(slots["Label"])
-    courses["Assigned Room"] = [official["room_assignments"].get(i)
-                                for i in range(len(courses))]
-    courses.to_csv(OUTPUT_FOLDER / "best_overall_timetable.csv", index=False)
+    build_timetable(problem, schedule, official).to_csv(
+        OUTPUT_FOLDER / "best_overall_timetable.csv", index=False)
 
     with open(OUTPUT_FOLDER / "comparison_summary.json", "w", encoding="utf-8") as f:
         json.dump({"winner": winner, "best_fitness": float(best_of[winner][0]),

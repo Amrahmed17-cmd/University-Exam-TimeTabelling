@@ -14,7 +14,7 @@ from memetic_algorithm import memetic_algorithm
 SRC_FOLDER = Path(__file__).resolve().parent
 PROJECT_FOLDER = SRC_FOLDER.parent
 DATA_FILE = PROJECT_FOLDER / "data" / "processed" / "processed_data.pkl"
-OUTPUT_FOLDER = PROJECT_FOLDER / "outputs_memetic"
+OUTPUT_FOLDER = PROJECT_FOLDER / "outputs"
 
 SEEDS = [11, 22, 33, 44, 55]
 
