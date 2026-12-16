@@ -136,72 +136,165 @@ function Programmes({ problem }) {
 }
 
 function SharedStudents({ problem }) {
-  const canvas = useRef();
-  const [hover, setHover] = useState(null);
-  const [focus, setFocus] = useState(null);
+  const map = useRef();
   const n = problem.courses.length;
+  const usable = useMemo(() => problem.programmes.filter((p) => p.core.length + p.elective.length >= 2).sort((a, b) => (b.core.length + b.elective.length) - (a.core.length + a.elective.length)), [problem]);
+  const [progId, setProgId] = useState(() => {
+    const mixed = usable.find((p) => p.core.length >= 3 && p.elective.length >= 2);
+    return (mixed || usable[0]).id;
+  });
+  const [query, setQuery] = useState("");
+  const [cell, setCell] = useState(null);
+  const [focusCourse, setFocusCourse] = useState(null);
+
+  const lookup = useMemo(() => { const m = new Map(); problem.conflicts.forEach(([i, j, v]) => { m.set(`${i}-${j}`, v); m.set(`${j}-${i}`, v); }); return m; }, [problem]);
+  const index = useMemo(() => new Map(problem.courses.map((c) => [c.code, c])), [problem]);
   const order = useMemo(() => {
     const first = problem.courses.map((c) => (c.programmes.length ? Math.min(...c.programmes) : 1e6));
     return [...problem.courses.keys()].sort((a, b) => first[a] - first[b] || a - b);
   }, [problem]);
   const pos = useMemo(() => { const p = new Array(n); order.forEach((c, i) => { p[c] = i; }); return p; }, [order, n]);
-  const lookup = useMemo(() => { const m = new Map(); problem.conflicts.forEach(([i, j, v]) => { m.set(`${i}-${j}`, v); m.set(`${j}-${i}`, v); }); return m; }, [problem]);
-  const max = Math.max(...problem.conflicts.map((c) => c[2]));
+  const max = useMemo(() => Math.max(...problem.conflicts.map((c) => c[2])), [problem]);
+
+  const prog = problem.programmes[progId];
+  const members = [...prog.core.map((c) => ({ code: c, kind: "core" })), ...prog.elective.map((c) => ({ code: c, kind: "elective" }))].map((m) => ({ ...m, course: index.get(m.code) }));
+  const size = Math.min(46, Math.floor(620 / members.length));
 
   useEffect(() => {
-    const ctx = canvas.current.getContext("2d");
-    const size = canvas.current.width;
-    const cell = size / n;
+    const ctx = map.current.getContext("2d");
+    const S = map.current.width;
+    const c = S / n;
     ctx.fillStyle = "#0a1a2a";
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, S, S);
     problem.conflicts.forEach(([i, j, v]) => {
       const t = Math.sqrt(v / max);
-      ctx.fillStyle = `rgba(${Math.round(82 + 161 * t)}, ${Math.round(209 - 38 * t)}, ${Math.round(190 - 127 * t)}, ${0.35 + 0.65 * t})`;
-      ctx.fillRect(pos[i] * cell, pos[j] * cell, Math.max(cell, 1.2), Math.max(cell, 1.2));
-      ctx.fillRect(pos[j] * cell, pos[i] * cell, Math.max(cell, 1.2), Math.max(cell, 1.2));
+      ctx.fillStyle = `rgba(82, 209, 190, ${0.35 + 0.65 * t})`;
+      ctx.fillRect(pos[i] * c, pos[j] * c, Math.max(c, 1.5), Math.max(c, 1.5));
+      ctx.fillRect(pos[j] * c, pos[i] * c, Math.max(c, 1.5), Math.max(c, 1.5));
     });
-    if (focus !== null) {
-      ctx.strokeStyle = "rgba(230,237,243,0.7)";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(0, pos[focus] * cell, size, cell);
-      ctx.strokeRect(pos[focus] * cell, 0, cell, size);
-    }
-  }, [problem, pos, max, n, focus]);
+    ctx.fillStyle = "rgba(243, 171, 63, 0.9)";
+    members.forEach((m) => {
+      const k = pos[m.course.index] * c;
+      ctx.fillRect(k, 0, Math.max(c, 2), 6);
+      ctx.fillRect(0, k, 6, Math.max(c, 2));
+    });
+    members.forEach((a) => members.forEach((b) => {
+      if (a === b) return;
+      ctx.fillRect(pos[a.course.index] * c - 1.5, pos[b.course.index] * c - 1.5, 4, 4);
+    }));
+  }, [problem, pos, max, n, progId]);
 
-  const onMove = (e) => {
-    const rect = canvas.current.getBoundingClientRect();
+  const pickFromMap = (e) => {
+    const rect = map.current.getBoundingClientRect();
     const a = Math.floor(((e.clientX - rect.left) / rect.width) * n);
-    const b = Math.floor(((e.clientY - rect.top) / rect.height) * n);
-    if (a < 0 || b < 0 || a >= n || b >= n) return setHover(null);
-    const i = order[a];
-    const j = order[b];
-    setHover({ i, j, v: lookup.get(`${i}-${j}`) || 0 });
+    const course = problem.courses[order[Math.max(0, Math.min(n - 1, a))]];
+    if (course.programmes.length) { setProgId(course.programmes[0]); setFocusCourse(course.code); setCell(null); }
   };
 
-  const partners = focus === null ? [] : problem.conflicts.filter(([i, j]) => i === focus || j === focus).map(([i, j, v]) => ({ code: problem.courses[i === focus ? j : i].code, v })).sort((a, b) => b.v - a.v);
+  const findCourse = (code) => {
+    setQuery(code);
+    const c = index.get(code.trim().toUpperCase());
+    if (c && c.programmes.length) { setProgId(c.programmes[0]); setFocusCourse(c.code); setCell(null); }
+  };
+
+  const ratio = (a, b) => (a.kind === "core" && b.kind === "core" ? 1 : a.kind === "elective" && b.kind === "elective" ? 0.25 : 0.5);
+  const shade = (v) => {
+    const t = Math.sqrt(v / max);
+    return `rgb(${Math.round(18 + 64 * t)}, ${Math.round(48 + 161 * t)}, ${Math.round(75 + 115 * t)})`;
+  };
+  const focus = focusCourse ? index.get(focusCourse) : null;
+  const partners = focus ? problem.conflicts.filter(([i, j]) => i === focus.index || j === focus.index).map(([i, j, v]) => ({ code: problem.courses[i === focus.index ? j : i].code, v })).sort((a, b) => b.v - a.v) : [];
+  const explain = cell && (() => {
+    const a = members[cell.r];
+    const b = members[cell.c];
+    const v = lookup.get(`${a.course.index}-${b.course.index}`) || 0;
+    const mine = Math.min(a.course.estimate, b.course.estimate) * ratio(a, b);
+    return { a, b, v, mine };
+  })();
 
   return (
-    <div className="split" style={{ gridTemplateColumns: "minmax(0, 620px) 1fr" }}>
-      <div className="canvas-box">
-        <canvas ref={canvas} width={838} height={838} style={{ width: "100%", aspectRatio: "1", display: "block", cursor: "crosshair" }}
-          onMouseMove={onMove} onMouseLeave={() => setHover(null)} onClick={() => hover && setFocus(hover.i)} aria-label="Matrix of students shared between every pair of courses" />
-      </div>
-      <div className="stack">
-        <p className="muted">Each dot is a pair of courses that share students. Courses are grouped by programme, so programmes show up as squares on the diagonal. Brighter means more shared students. Click a dot to list a course’s partners.</p>
-        <div className="panel">
-          {hover ? (
-            <p><strong>{problem.courses[hover.i].code}</strong> and <strong>{problem.courses[hover.j].code}</strong>: {hover.i === hover.j ? "same course" : `${hover.v} shared students`}</p>
-          ) : <p className="muted">Point at the matrix to read a pair.</p>}
+    <div className="shared">
+      <div className="stack" style={{ gap: 14 }}>
+        <div className="field">
+          <label htmlFor="sp-prog">Programme</label>
+          <select id="sp-prog" className="select" value={progId} onChange={(e) => { setProgId(Number(e.target.value)); setCell(null); setFocusCourse(null); }}>
+            {usable.map((p) => <option key={p.id} value={p.id}>{p.name}: {p.core.length} core, {p.elective.length} elective</option>)}
+          </select>
         </div>
-        {focus !== null && (
-          <div className="panel">
-            <div className="panel-head"><h3>{problem.courses[focus].code} shares students with {partners.length} courses</h3><button className="btn small" onClick={() => setFocus(null)}>Clear</button></div>
-            <div className="row" style={{ gap: 6 }}>
-              {partners.map((p) => <span key={p.code} className="chip">{p.code}: {p.v}</span>)}
+        <div className="field">
+          <label htmlFor="sp-find">Find a course</label>
+          <input id="sp-find" className="input" list="sp-codes" placeholder="e.g. MG206" value={query} onChange={(e) => findCourse(e.target.value)} />
+          <datalist id="sp-codes">{problem.courses.filter((c) => c.programmes.length).map((c) => <option key={c.code} value={c.code} />)}</datalist>
+        </div>
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="small muted">Map of all {n} courses. Amber dots are the pairs shown on the right. Click anywhere to jump to that part of the map.</span>
+          <canvas ref={map} width={600} height={600} onClick={pickFromMap} style={{ width: "100%", aspectRatio: "1", border: "1px solid var(--line)", cursor: "pointer", display: "block" }} aria-label="Overview of all shared-student pairs" />
+        </div>
+        <p className="small dim">{problem.conflicts.length} course pairs share students in total.</p>
+      </div>
+
+      <div className="stack" style={{ gap: 16 }}>
+        <div>
+          <h3>{prog.name}: students shared by each pair of its courses</h3>
+          <p className="small muted" style={{ marginTop: 4 }}>Shared students = the smaller enrolment × 1.00 for two core courses, 0.50 for core and elective, 0.25 for two electives. Point at a cell to see the sum.</p>
+        </div>
+        <div className="matrix-zoom" style={{ gridTemplateColumns: `92px repeat(${members.length}, ${size}px)` }} onMouseLeave={() => setCell(null)}>
+          <span />
+          {members.map((m, c) => (
+            <span key={m.code} className={`mz-col ${m.kind} ${cell?.c === c || focusCourse === m.code ? "on" : ""}`} style={{ height: 70 }}>{m.code}</span>
+          ))}
+          {members.map((a, r) => (
+            <div key={a.code} style={{ display: "contents" }}>
+              <span className={`mz-row ${a.kind} ${cell?.r === r || focusCourse === a.code ? "on" : ""}`}>{a.code}</span>
+              {members.map((b, c) => {
+                if (r === c) return <span key={b.code} className="mz-cell self" style={{ height: size }}>—</span>;
+                const v = lookup.get(`${a.course.index}-${b.course.index}`) || 0;
+                const hot = cell && (cell.r === r || cell.c === c);
+                return (
+                  <span key={b.code} className={`mz-cell ${hot ? "hot" : ""}`} onMouseEnter={() => setCell({ r, c })}
+                    style={{ height: size, background: v ? shade(v) : "#0e2236", color: Math.sqrt(v / max) > 0.55 ? "#0c1e30" : "#e6edf3", fontSize: size < 36 ? 10 : 12 }}>
+                    {v ? (v >= 100 ? Math.round(v) : v) : ""}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="legend">
+          <span><i className="algo-swatch" style={{ background: "var(--mint)" }} />Core course</span>
+          <span><i className="algo-swatch" style={{ background: "var(--amber)" }} />Elective course</span>
+          <span><i className="algo-swatch" style={{ background: shade(max) }} />More shared students</span>
+        </div>
+        <div className="panel" style={{ padding: 16, minHeight: 92 }}>
+          {explain ? (
+            <>
+              <p><strong>{explain.a.code}</strong> ({explain.a.kind}, {explain.a.course.estimate} students) and <strong>{explain.b.code}</strong> ({explain.b.kind}, {explain.b.course.estimate} students)</p>
+              <p className="muted" style={{ marginTop: 6 }}>
+                min({explain.a.course.estimate}, {explain.b.course.estimate}) × {ratio(explain.a, explain.b).toFixed(2)} = <strong style={{ color: "var(--chalk)" }}>{explain.mine}</strong> shared students
+                {explain.v > explain.mine ? `, but another programme they both belong to gives ${explain.v}, and the larger value is kept.` : "."}
+              </p>
+              <p className="small dim" style={{ marginTop: 6 }}>These two exams must never sit in the same slot.</p>
+            </>
+          ) : <p className="muted">Point at a cell to see how its number is worked out.</p>}
+        </div>
+        {focus && (
+          <div className="panel" style={{ padding: 16 }}>
+            <div className="panel-head" style={{ marginBottom: 10 }}>
+              <h3>{focus.code} shares students with {partners.length} courses</h3>
+              <button className="btn small" onClick={() => setFocusCourse(null)}>Clear</button>
+            </div>
+            <div className="stack" style={{ gap: 6 }}>
+              {partners.slice(0, 12).map((p) => (
+                <div key={p.code} className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
+                  <span style={{ width: 70 }} className="small">{p.code}</span>
+                  <div className="bar" style={{ flex: 1, height: 8 }}><span style={{ width: `${(p.v / partners[0].v) * 100}%`, background: "var(--mint)" }} /></div>
+                  <span className="small" style={{ width: 44, textAlign: "right" }}>{p.v}</span>
+                </div>
+              ))}
+              {partners.length > 12 && <span className="small dim">and {partners.length - 12} more</span>}
             </div>
           </div>
         )}
-        <p className="small dim">{problem.conflicts.length} course pairs share students. Shared students = smaller enrolment × 1.00 (core–core), 0.50 (core–elective) or 0.25 (elective–elective).</p>
       </div>
     </div>
   );
