@@ -1,6 +1,6 @@
 {
-    "winner": "SA",
-    "best_fitness": 2.0,
+    "winner": "TS",
+    "best_fitness": 0.0,
     "greedy_fitness": 23.0,
     "settings": {
         "GA": {
@@ -27,6 +27,11 @@
             "c1": 1.5,
             "c2": 1.5,
             "init_mutation_rate": 0.01
+        },
+        "TS": {
+            "iterations": 750,
+            "neighborhood_size": 20,
+            "tabu_tenure": 10
         }
     },
     "seeds": [

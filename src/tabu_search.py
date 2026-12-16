@@ -34,7 +34,7 @@ def tabu_search(problem, fitness_function, settings=None, seed=None, initial_sch
     for _ in range(config["iterations"]):
         best_neighbor = None
         best_neighbor_fitness = float("inf")
-        best_move = None
+        moved_course = None
 
         for _ in range(config["neighborhood_size"]):
             neighbor = current_schedule.copy()
@@ -46,23 +46,22 @@ def tabu_search(problem, fitness_function, settings=None, seed=None, initial_sch
                 new_slot = rng.randint(0, num_slots - 1)
 
             neighbor[course_index] = new_slot
-            move = (course_index, old_slot, new_slot)
-            reverse_move = (course_index, new_slot, old_slot)
             neighbor_fitness = fitness_function(neighbor, problem)
 
-            is_tabu = reverse_move in tabu_list
+            # A course that was moved recently is tabu
+            is_tabu = course_index in tabu_list
             aspiration = neighbor_fitness < best_fitness
 
             if (not is_tabu or aspiration) and neighbor_fitness < best_neighbor_fitness:
                 best_neighbor = neighbor
                 best_neighbor_fitness = neighbor_fitness
-                best_move = move
+                moved_course = course_index
 
         if best_neighbor is not None:
             current_schedule = best_neighbor
             current_fitness = best_neighbor_fitness
 
-            tabu_list.append(best_move)
+            tabu_list.append(moved_course)
             if len(tabu_list) > config["tabu_tenure"]:
                 tabu_list.pop(0)
 
