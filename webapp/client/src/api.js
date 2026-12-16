@@ -12,7 +12,8 @@ export const api = {
   rebuild: () => fetch("/api/problem/rebuild", { method: "POST" }).then(json),
   settings: () => fetch("/api/settings").then(json),
   saveSettings: (body) => fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(json),
-  python: () => fetch("/api/python").then(json),
+  python: (refresh) => fetch(`/api/python${refresh ? "?refresh=1" : ""}`).then(json),
+  pythons: () => fetch("/api/pythons").then(json),
 };
 
 export const streamJob = (id, onEvent) => {

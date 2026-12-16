@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { CameraControls, Edges, Grid, Html } from "@react-three/drei";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { AdaptiveDpr, CameraControls, Edges, Grid, Html } from "@react-three/drei";
 import * as THREE from "three";
 
 const SPACING = 0.55;
 const EMPTY = new THREE.Color("#244a70");
 const TAKEN = new THREE.Color("#f3ab3f");
+const NO_RAY = () => null;
 const LONG = new THREE.Color("#a594ff");
 
 export const shortRoom = (name) => {
@@ -101,20 +102,20 @@ function Desks({ halls, total, occupancy, reduceMotion, shadows }) {
   });
 
   return (
-    <instancedMesh ref={mesh} args={[null, null, total]} castShadow={shadows} receiveShadow={shadows}>
+    <instancedMesh ref={mesh} args={[null, null, total]} castShadow={shadows} raycast={NO_RAY}>
       <boxGeometry args={[0.38, 0.14, 0.3]} />
       <meshStandardMaterial roughness={0.6} metalness={0.05} />
     </instancedMesh>
   );
 }
 
-function Hall({ hall, exam, hovered, selected, onHover, onSelect, register }) {
+const Hall = memo(function Hall({ hall, exam, hovered, selected, onHover, onSelect, register }) {
   const ref = useRef();
   useEffect(() => register(hall.name, ref.current), [hall.name, register]);
   const lineColor = selected ? "#ffffff" : exam ? "#f3ab3f" : hovered ? "#9bb2c6" : "#3b6a96";
   return (
     <group position={[hall.x, 0, hall.z]}>
-      <mesh position={[0, 0.03, 0]} receiveShadow>
+      <mesh position={[0, 0.03, 0]} receiveShadow raycast={NO_RAY}>
         <boxGeometry args={[hall.w, 0.06, hall.d]} />
         <meshStandardMaterial color={selected ? "#1d4a74" : hovered ? "#18405f" : "#12304b"} roughness={0.9} />
       </mesh>
@@ -127,9 +128,9 @@ function Hall({ hall, exam, hovered, selected, onHover, onSelect, register }) {
       >
         <boxGeometry args={[hall.w, 1.1, hall.d]} />
         <meshBasicMaterial transparent opacity={exam ? 0.05 : 0.015} color={exam ? "#f3ab3f" : "#9bb2c6"} depthWrite={false} />
-        <Edges color={lineColor} threshold={15} />
+        <Edges color={lineColor} threshold={15} raycast={NO_RAY} />
       </mesh>
-      <mesh position={[0, 0.07, hall.d / 2 - 0.25]}>
+      <mesh position={[0, 0.07, hall.d / 2 - 0.25]} raycast={NO_RAY}>
         <boxGeometry args={[Math.min(2.2, hall.w * 0.4), 0.02, 0.18]} />
         <meshBasicMaterial color={exam ? "#f3ab3f" : "#3b6a96"} />
       </mesh>
@@ -141,9 +142,21 @@ function Hall({ hall, exam, hovered, selected, onHover, onSelect, register }) {
       </Html>
     </group>
   );
+});
+
+function StaticShadows({ halls }) {
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    let frames = 0;
+    const id = setInterval(() => { gl.shadowMap.needsUpdate = true; if (++frames > 3) clearInterval(id); }, 200);
+    return () => clearInterval(id);
+  }, [gl, halls]);
+  return null;
 }
 
 function Rig({ controls, autoRotate, extent }) {
+  const regress = useThree((s) => s.performance.regress);
   const idle = useRef(0);
   useFrame((_, dt) => {
     if (!controls.current) return;
@@ -154,13 +167,14 @@ function Rig({ controls, autoRotate, extent }) {
     const c = controls.current;
     const wake = () => { idle.current = 0; };
     c.addEventListener("controlstart", wake);
+    c.addEventListener("control", regress);
     c.setLookAt(0, extent * 0.98, extent * 1.12, 0, 0, extent * 0.2, false);
-    return () => c.removeEventListener("controlstart", wake);
-  }, [controls, extent]);
+    return () => { c.removeEventListener("controlstart", wake); c.removeEventListener("control", regress); };
+  }, [controls, extent, regress]);
   return null;
 }
 
-export default function HallPlan({ rooms, occupancy, selected, onSelect, onHover, hovered, quality = "high", autoRotate = true, reduceMotion = false }) {
+function HallPlan({ rooms, occupancy, selected, onSelect, onHover, hovered, quality = "high", autoRotate = true, reduceMotion = false }) {
   const { halls, desks, extent } = useMemo(() => layoutHalls(rooms), [rooms]);
   const controls = useRef();
   const meshes = useRef(new Map());
@@ -178,19 +192,23 @@ export default function HallPlan({ rooms, occupancy, selected, onSelect, onHover
   return (
     <Canvas
       shadows={shadows}
-      dpr={quality === "high" ? [1, 2] : 1}
+      dpr={quality === "high" ? [1, 1.5] : 1}
+      gl={{ powerPreference: "high-performance", antialias: quality === "high" }}
+      performance={{ min: 0.5, debounce: 300 }}
       camera={{ fov: 38, position: [0, 38, 42], near: 0.5, far: 400 }}
       onPointerMissed={() => onSelect(null)}
       onCreated={() => setReady(true)}
     >
       <color attach="background" args={["#0c1e30"]} />
+      <AdaptiveDpr pixelated={false} />
+      {shadows && <StaticShadows halls={halls} />}
       <fog attach="fog" args={["#0c1e30", extent * 1.6, extent * 3.2]} />
       <hemisphereLight args={["#cfe3ff", "#0c1e30", 0.55]} />
       <directionalLight
         position={[18, 30, 12]}
         intensity={1.6}
         castShadow={shadows}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-40}
         shadow-camera-right={40}
         shadow-camera-top={40}
@@ -208,8 +226,9 @@ export default function HallPlan({ rooms, occupancy, selected, onSelect, onHover
         fadeDistance={extent * 2.6}
         fadeStrength={1.4}
         infiniteGrid
+        raycast={NO_RAY}
       />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow raycast={NO_RAY}>
         <planeGeometry args={[400, 400]} />
         <shadowMaterial opacity={0.35} />
       </mesh>
@@ -231,3 +250,5 @@ export default function HallPlan({ rooms, occupancy, selected, onSelect, onHover
     </Canvas>
   );
 }
+
+export default memo(HallPlan);

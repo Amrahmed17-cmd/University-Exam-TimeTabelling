@@ -1,12 +1,15 @@
+import { memo } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { colorOf, labelOf } from "../algorithms.js";
 
 const axis = { stroke: "#6f8aa3", fontSize: 12, tickLine: false };
 const tooltipStyle = { background: "#102840", border: "1px solid #22456a", color: "#e6edf3", fontSize: 13 };
 
-export function ConvergenceChart({ history, height = 300, greedy = 23, unit = "evaluations" }) {
+const steps = (points) => points.filter((p, i) => i === 0 || i === points.length - 1 || p.y !== points[i - 1].y);
+
+export const ConvergenceChart = memo(function ConvergenceChart({ history, height = 300, greedy = 23, unit = "evaluations" }) {
   const algorithms = [...new Set(history.map((h) => h.algorithm))];
-  const series = algorithms.map((a) => ({ name: a, data: history.filter((h) => h.algorithm === a).map((h) => ({ x: h.evaluations, y: h.fitness })) }));
+  const series = algorithms.map((a) => ({ name: a, data: steps(history.filter((h) => h.algorithm === a).map((h) => ({ x: h.evaluations, y: h.fitness }))) }));
   return (
     <div>
       <ResponsiveContainer width="100%" height={height}>
@@ -29,7 +32,7 @@ export function ConvergenceChart({ history, height = 300, greedy = 23, unit = "e
       </div>
     </div>
   );
-}
+});
 
 export function LiveChart({ points, color, height = 240 }) {
   return (
@@ -45,7 +48,7 @@ export function LiveChart({ points, color, height = 240 }) {
   );
 }
 
-export function StripPlot({ summary, runs }) {
+export const StripPlot = memo(function StripPlot({ summary, runs }) {
   const rows = summary.filter((s) => s.algorithm !== "Greedy");
   const max = Math.max(24, ...runs.map((r) => r.fitness));
   const greedy = summary.find((s) => s.algorithm === "Greedy");
@@ -85,4 +88,4 @@ export function StripPlot({ summary, runs }) {
       })}
     </svg>
   );
-}
+});

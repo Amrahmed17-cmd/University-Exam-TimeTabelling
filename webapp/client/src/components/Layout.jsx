@@ -40,7 +40,7 @@ export default function Layout() {
           </div>
           <div className="status">
             <span className={`dot ${python === null ? "" : python.ok ? "ok" : "bad"}`} />
-            {python === null ? "Checking Python" : python.ok ? python.version : "Python not found: set it in Settings"}
+            {python === null ? "Checking Python" : python.ok ? `Python ${python.version}` : python.found ? <NavLink to="/settings">Python {python.version} is missing {python.missing.join(", ")}</NavLink> : <NavLink to="/settings">Python not found: set it in Settings</NavLink>}
           </div>
         </div>
       </aside>

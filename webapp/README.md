@@ -34,10 +34,10 @@ Then open http://localhost:5175.
 
 `npm run app` builds the interface and starts the server. After the first build, `npm start` is enough.
 
-If the sidebar says Python was not found, open **Settings** and enter the full path of your Python, for example:
+On start, the server looks for a Python that has every package the project needs (pandas, numpy, matplotlib, pyarrow, openpyxl). It checks the saved setting first, then the Windows `py` launcher, the usual install folder and `python` on the PATH, and it picks the first complete one. **Settings** lists every Python it found and what each one is missing, and you can switch with one click. If none is complete, install the missing packages into the Python that runs `run_all.py`:
 
 ```
-C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe
+"C:\Users\<you>\AppData\Local\Programs\Python\Python312\python.exe" -m pip install pandas numpy matplotlib pyarrow openpyxl
 ```
 
 ### Development mode

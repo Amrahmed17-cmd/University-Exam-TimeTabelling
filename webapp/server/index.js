@@ -1,5 +1,5 @@
 import express from "express";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,6 +26,46 @@ const defaultSettings = {
 
 const readSettings = () =>
   existsSync(SETTINGS_FILE) ? { ...defaultSettings, ...JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) } : defaultSettings;
+
+const writeSettings = (next) => writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2));
+
+const PROBE = "import importlib.util, json, sys; print(json.dumps({'version': sys.version.split()[0], 'path': sys.executable, 'missing': [m for m in ['pandas', 'numpy', 'matplotlib', 'pyarrow', 'openpyxl'] if importlib.util.find_spec(m) is None]}))";
+
+const probe = (command) => {
+  const out = spawnSync(command, ["-c", PROBE], { encoding: "utf8", timeout: 20000 });
+  if (out.status !== 0 || !out.stdout) return null;
+  return { command, ...JSON.parse(out.stdout.trim().split(/\r?\n/).pop()) };
+};
+
+const candidates = () => {
+  const list = [readSettings().python];
+  if (process.platform === "win32") {
+    const launcher = spawnSync("py", ["-0p"], { encoding: "utf8", timeout: 10000 });
+    if (launcher.stdout) launcher.stdout.split(/\r?\n/).map((l) => l.match(/([A-Za-z]:\\.*python\.exe)/i)).filter(Boolean).forEach((m) => list.push(m[1].trim()));
+    const installs = join(process.env.LOCALAPPDATA || "", "Programs", "Python");
+    if (existsSync(installs)) readdirSync(installs).sort().reverse().forEach((d) => existsSync(join(installs, d, "python.exe")) && list.push(join(installs, d, "python.exe")));
+    list.push("python", "python3");
+  } else list.push("python3", "python");
+  return [...new Set(list)];
+};
+
+const findPythons = () => {
+  const seen = new Set();
+  return candidates().map(probe).filter((p) => p && !seen.has(p.path) && seen.add(p.path));
+};
+
+const resolvePython = () => {
+  const current = probe(readSettings().python);
+  if (current && current.missing.length === 0) return current;
+  const best = findPythons().find((p) => p.missing.length === 0);
+  if (best) {
+    writeSettings({ ...readSettings(), python: best.path });
+    return { ...best, switchedFrom: current ? current.path : readSettings().python };
+  }
+  return current;
+};
+
+let pythonStatus = resolvePython();
 
 const parseCsv = (text) => {
   const rows = [];
@@ -89,7 +129,16 @@ const startJob = (id, args, onLine, onExit) => {
     job.events.push(event);
     job.listeners.forEach((res) => res.write(`data: ${JSON.stringify(event)}\n\n`));
   };
-  const child = spawn(readSettings().python, args, { cwd: ROOT });
+  if (pythonStatus && pythonStatus.missing.length) {
+    setTimeout(() => {
+      push({ type: "error", message: `Python ${pythonStatus.version} (${pythonStatus.path}) is missing ${pythonStatus.missing.join(", ")}. Install them with:\n"${pythonStatus.path}" -m pip install ${pythonStatus.missing.join(" ")}\nor choose another Python in Settings.` });
+      job.done = true;
+      push({ type: "end", code: 1 });
+      job.listeners.forEach((res) => res.end());
+    }, 50);
+    return job;
+  }
+  const child = spawn(readSettings().python, args, { cwd: ROOT, env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" } });
   job.child = child;
   let buffer = "";
   child.stdout.on("data", (chunk) => {
@@ -219,18 +268,17 @@ app.get("/api/settings", (req, res) => res.json(readSettings()));
 
 app.put("/api/settings", (req, res) => {
   const next = { ...readSettings(), ...req.body };
-  writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2));
+  writeSettings(next);
+  pythonStatus = probe(next.python);
   res.json(next);
 });
 
 app.get("/api/python", (req, res) => {
-  const child = spawn(readSettings().python, ["--version"]);
-  let out = "";
-  child.stdout.on("data", (c) => (out += c));
-  child.stderr.on("data", (c) => (out += c));
-  child.on("error", () => res.json({ ok: false, version: null }));
-  child.on("close", (code) => !res.headersSent && res.json({ ok: code === 0, version: out.trim() }));
+  if (req.query.refresh) pythonStatus = resolvePython();
+  res.json(pythonStatus ? { ok: pythonStatus.missing.length === 0, found: true, ...pythonStatus } : { ok: false, found: false });
 });
+
+app.get("/api/pythons", (req, res) => res.json(findPythons()));
 
 if (existsSync(DIST)) {
   app.use(express.static(DIST));

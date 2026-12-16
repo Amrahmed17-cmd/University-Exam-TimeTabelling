@@ -51,7 +51,7 @@ export function StoreProvider({ children }) {
   const refreshProblem = useCallback(() => api.problem().then(setProblem), []);
   const refreshResults = useCallback(() => api.results().then(setResults), []);
   const refreshTimetables = useCallback(() => api.timetables().then(setTimetableList), []);
-  const refreshPython = useCallback(() => api.python().then(setPython), []);
+  const refreshPython = useCallback((refresh) => api.python(refresh).then(setPython), []);
 
   useEffect(() => {
     Promise.all([refreshProblem(), refreshResults(), refreshTimetables(), api.settings().then(setSettings)])
@@ -71,7 +71,7 @@ export function StoreProvider({ children }) {
     [cache]
   );
 
-  const saveSettings = useCallback((next) => api.saveSettings(next).then((s) => { setSettings(s); return s; }), []);
+  const saveSettings = useCallback((next) => api.saveSettings(next).then((s) => { setSettings(s); return api.python().then((p) => { setPython(p); return s; }); }), []);
 
   const courseIndex = useMemo(() => (problem ? new Map(problem.courses.map((c) => [c.code, c])) : new Map()), [problem]);
 
