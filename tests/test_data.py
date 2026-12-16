@@ -1,8 +1,12 @@
+import sys
+from pathlib import Path
+
 import numpy as np
 
-from src.data_preprocessing import load_all_data
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from src.problem_model import create_problem
+from data_preprocessing import load_all_data
+from problem_model import create_problem
 
 
 # 1. Test Courses

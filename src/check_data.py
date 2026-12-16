@@ -1,6 +1,9 @@
 import pickle
+from pathlib import Path
 
-with open("data/processed_data.pkl", "rb") as file:
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "processed_data.pkl"
+
+with open(DATA_FILE, "rb") as file:
     problem = pickle.load(file)
 
 print("Data loaded successfully!")

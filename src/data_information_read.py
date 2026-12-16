@@ -1,9 +1,11 @@
 import pickle
-import pandas as pd
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 
 
-FILE_PATH = "../data/processed/processed_data.pkl"
+FILE_PATH = Path(__file__).resolve().parent.parent / "data" / "processed" / "processed_data.pkl"
 
 
 # 1. Load Processed Data

@@ -1,6 +1,6 @@
 {
-    "winner": "PSO",
-    "best_fitness": 0.0,
+    "winner": "SA",
+    "best_fitness": 2.0,
     "greedy_fitness": 23.0,
     "settings": {
         "GA": {
@@ -22,10 +22,11 @@
         "PSO": {
             "swarm_size": 50,
             "iterations": 300,
-            "inertia": 0.7,
+            "w_max": 0.9,
+            "w_min": 0.4,
             "c1": 1.5,
             "c2": 1.5,
-            "local_search_passes": 2
+            "init_mutation_rate": 0.01
         }
     },
     "seeds": [

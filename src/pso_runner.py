@@ -1,4 +1,3 @@
-"""PSO version of experiment_runner.run_experiments (same return format)."""
 import time
 
 from pso import particle_swarm_optimization

@@ -3,13 +3,9 @@ import numpy as np
 
 
 def check_student_conflicts(schedule, conflict_matrix):
-    conflict_matrix = np.array(conflict_matrix)
-    conflicts = 0
-    for i in range(len(schedule)):
-        for j in range(i + 1, len(schedule)):
-            if schedule[i] == schedule[j] and schedule[i] >= 0:
-                conflicts += conflict_matrix[i][j]
-    return conflicts
+    schedule = np.array(schedule)
+    same_slot = (schedule[:, None] == schedule[None, :]) & (schedule[:, None] >= 0)
+    return float(np.triu(np.array(conflict_matrix) * same_slot, k=1).sum())
 
 
 def check_room_capacity(course, room):

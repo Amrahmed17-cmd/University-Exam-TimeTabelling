@@ -1,15 +1,18 @@
+import sys
 import unittest
+from pathlib import Path
 
-from src.genetic_algorithm import (
-        create_chromosome,
-        create_population,
-        tournament_selection,
-        crossover,
-        mutation,
-        genetic_algorithm,
-    )
-from src.diversity import calculate_diversity, preserve_diversity
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+from genetic_algorithm import (
+    create_chromosome,
+    create_population,
+    tournament_selection,
+    crossover,
+    mutation,
+    genetic_algorithm,
+)
+from diversity import calculate_diversity, preserve_diversity
 
 
 class TestGeneticAlgorithm(unittest.TestCase):
@@ -91,7 +94,7 @@ class TestGeneticAlgorithm(unittest.TestCase):
         )
         self.assertEqual(len(preserved), len(population))
         self.assertIn([0, 0, 0], preserved)
-        self.assertEqual(population[0], [0, 0, 0])  # input was not modified
+        self.assertEqual(population[0], [0, 0, 0])
 
     def test_genetic_algorithm_is_reproducible(self):
         problem = {"num_courses": 8, "num_slots": 4}

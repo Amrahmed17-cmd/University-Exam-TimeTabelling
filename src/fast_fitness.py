@@ -1,10 +1,3 @@
-"""Fast version of evaluation.fitness: same numbers, computed much faster.
-
-The slow part of the original is rebuilding the list of suitable rooms for
-every course on every call. Here we build it once per problem and reuse it.
-"""
-import numpy as np
-
 from constraints import (
     check_student_conflicts,
     check_room_capacity,
@@ -37,7 +30,6 @@ def _prepare(problem):
         suitable = sorted(suitable, key=lambda j: room_cap[j])
         options.append([room_names[j] for j in suitable])
 
-    # same processing order as the original (stable sort by number of options)
     order = sorted(range(len(courses)), key=lambda i: len(options[i]))
 
     slot_info = {

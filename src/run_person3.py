@@ -1,31 +1,25 @@
 import argparse
 import json
 import pickle
-import sys
 from pathlib import Path
-from src.greedy_baseline import greedy_baseline
+
+import pandas as pd
+
+from evaluation import evaluate_schedule
+from fast_fitness import fast_fitness
+from genetic_algorithm import genetic_algorithm
+from greedy_baseline import greedy_baseline
 
 SRC_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = SRC_DIR.parent
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
-
-from evaluation import evaluate_schedule, fitness
-from genetic_algorithm import genetic_algorithm
 
 
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Run the GA using processed_data.pkl."
-    )
-    parser.add_argument("--population", type=int, default=10,
-                        help="Population size (default: 10 for a quick test).")
-    parser.add_argument("--generations", type=int, default=5,
-                        help="Number of generations (default: 5 for a quick test).")
-    parser.add_argument("--seed", type=int, default=42,
-                        help="Random seed for reproducible runs (default: 42).")
-    parser.add_argument("--no-diversity", action="store_true",
-                        help="Disable diversity preservation for comparison.")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--population", type=int, default=10)
+    parser.add_argument("--generations", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--no-diversity", action="store_true")
     return parser.parse_args()
 
 
@@ -35,22 +29,8 @@ def main():
     output_dir = PROJECT_DIR / "outputs"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    if not processed_path.exists():
-        raise FileNotFoundError(
-            f"Could not find {processed_path}. Run data preparation first; "
-            "see the instructions in README_PERSON3.md."
-        )
-
-    try:
-        with processed_path.open("rb") as file:
-            problem = pickle.load(file)
-    except ModuleNotFoundError as exc:
-        if exc.name == "pyarrow":
-            raise SystemExit(
-                "This processed pickle requires PyArrow in the current Python "
-                "environment. Install it with: python -m pip install pyarrow"
-            ) from exc
-        raise
+    with processed_path.open("rb") as file:
+        problem = pickle.load(file)
 
     settings = {
         "population_size": args.population,
@@ -79,7 +59,7 @@ def main():
 
     best_schedule, history, diversity_history = genetic_algorithm(
         problem=problem,
-        fitness_function=fitness,
+        fitness_function=fast_fitness,
         settings=settings,
         seed=args.seed,
         initial_schedule=greedy_schedule
@@ -104,7 +84,6 @@ def main():
 
     courses.to_csv(schedule_path, index=False)
 
-    import pandas as pd
     pd.DataFrame({
         "Generation": range(len(history)),
         "Best Fitness": history,

@@ -5,8 +5,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from evaluation import evaluate_schedule          # team's official evaluation
-from fast_fitness import fast_fitness             # same numbers, much faster
+from evaluation import evaluate_schedule
+from fast_fitness import fast_fitness
 from greedy_baseline import greedy_baseline
 from pso_runner import run_pso_experiments
 from statistical_analysis import create_summary
@@ -14,51 +14,36 @@ from statistical_analysis import create_summary
 
 SRC_FOLDER = Path(__file__).resolve().parent
 PROJECT_FOLDER = SRC_FOLDER.parent
-OUTPUT_FOLDER = SRC_FOLDER / "outputs"
-
-DATA_CANDIDATES = [
-    PROJECT_FOLDER / "data" / "processed" / "processed_data.pkl",
-    SRC_FOLDER / "data" / "processed" / "processed_data.pkl",
-    SRC_FOLDER / "data" / "processed_data.pkl",
-]
-
-
-def find_data_file():
-    for path in DATA_CANDIDATES:
-        if path.exists():
-            return path
-    return None
+DATA_FILE = PROJECT_FOLDER / "data" / "processed" / "processed_data.pkl"
+OUTPUT_FOLDER = PROJECT_FOLDER / "outputs"
 
 
 def pad_histories(histories):
-    
     longest = max(len(h) for h in histories)
     return [h + [h[-1]] * (longest - len(h)) for h in histories]
 
 
 def main():
-    data_file = find_data_file()
-    if data_file is None:
-        print("Processed data file was not found. Looked in:")
-        for path in DATA_CANDIDATES:
-            print(" -", path)
+    if not DATA_FILE.exists():
+        print("Processed data file was not found. Run prepare_data.py first.")
         return
 
     OUTPUT_FOLDER.mkdir(exist_ok=True)
 
-    with open(data_file, "rb") as file:
+    with open(DATA_FILE, "rb") as file:
         problem = pickle.load(file)
 
     settings = {
         "swarm_size": 50,
         "iterations": 300,
-        "inertia": 0.7,
+        "w_max": 0.9,
+        "w_min": 0.4,
         "c1": 1.5,
         "c2": 1.5,
-        "local_search_passes": 2,
+        "init_mutation_rate": 0.01,
     }
 
-    seeds = [11, 22, 33, 44, 55]    
+    seeds = [11, 22, 33, 44, 55]
 
     print("Number of Courses:", problem["num_courses"])
     print("Number of Rooms:", len(problem["rooms"]))

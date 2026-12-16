@@ -1,11 +1,14 @@
 import pickle
+from pathlib import Path
 
 from pso import particle_swarm_optimization
 from evaluation import evaluate_schedule
 from fast_fitness import fast_fitness as fitness
 from greedy_baseline import greedy_baseline
 
-with open("data/processed_data.pkl", "rb") as file:
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "processed" / "processed_data.pkl"
+
+with open(DATA_FILE, "rb") as file:
     problem = pickle.load(file)
 
 
@@ -18,7 +21,8 @@ best_schedule, history = particle_swarm_optimization(
     settings={
         "swarm_size": 50,
         "iterations": 300,
-        "inertia": 0.7,
+        "w_max": 0.9,
+        "w_min": 0.4,
         "c1": 1.5,
         "c2": 1.5,
     },

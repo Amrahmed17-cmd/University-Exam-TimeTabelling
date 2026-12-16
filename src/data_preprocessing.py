@@ -1,7 +1,9 @@
-import pandas as pd
 import re
+from pathlib import Path
 
-DATA_FILE = '../data/COMPLETE EXAMINATION TIMETABLE.xlsx'
+import pandas as pd
+
+DATA_FILE = Path(__file__).resolve().parent.parent / "data" / "COMPLETE EXAMINATION TIMETABLE.xlsx"
 
 SLOTS_PER_DAY = 3
 TOTAL_DAYS = 21
